@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oto Comp</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%E2%9A%BD%3C/text%3E%3C/svg%3E">
+<style>
+:root{--pitch:#14382b;--chalk:#eef3ea;--card:#f2c400;--ink:#0d2219;--err:#ff8a7a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--pitch);color:var(--chalk);padding-top:env(safe-area-inset-top,0px);font:16px/1.5 system-ui,sans-serif;overflow:hidden}
+.line{position:fixed;left:50%;top:0;bottom:0;width:2px;background:var(--chalk);opacity:.12}
+main{height:100%;display:grid;place-items:center;padding:56px 24px 120px}
+.stage{position:relative;width:min(70vmin,420px);aspect-ratio:1;text-align:center}
+svg{width:100%;height:100%;transform:rotate(-90deg)}
+circle{fill:none;stroke-width:3}
+.track{stroke:var(--chalk);opacity:.25}
+#arc{stroke:var(--card);stroke-linecap:round;transition:stroke-dashoffset .6s}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:18%}
+#pct{font:700 clamp(40px,12vmin,76px)/1 "Bahnschrift","Arial Narrow",sans-serif}
+#stage{font-size:1.05rem}
+#time,#sub{font-size:.9rem;opacity:.75}
+#err{color:var(--err)}
+.link{background:none;border:0;color:var(--chalk);text-decoration:underline;cursor:pointer;font:inherit;margin-top:6px}
+.dock{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-between;padding:24px 24px calc(24px + env(safe-area-inset-bottom,0px))}
+.demo{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;text-align:center;font-size:.8rem;padding:8px 16px;background:rgba(0,0,0,.25)}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--chalk);color:var(--ink);padding:12px 18px;border-radius:8px;max-width:88vw;display:none;text-align:center}
+button.btn{font:600 1rem system-ui;border:2px solid var(--chalk);border-radius:6px;padding:14px 26px;cursor:pointer;color:var(--chalk);background:transparent}
+button.btn:focus-visible,.link:focus-visible{outline:3px solid var(--card);outline-offset:3px}
+#up{background:var(--card);border-color:var(--card);color:var(--ink)}
+#dl{background:var(--chalk);color:var(--ink);display:none}
+#dl.on{display:block}
+dialog{border:0;border-radius:10px;padding:24px;width:min(92vw,480px);background:var(--chalk);color:var(--ink)}
+dialog::backdrop{background:rgba(5,20,13,.7)}
+h2{margin:0 0 4px;font:700 1.4rem "Bahnschrift","Arial Narrow",sans-serif}
+.drop{display:block;margin:14px 0;padding:22px;border:2px dashed #7a9486;border-radius:8px;text-align:center;cursor:pointer}
+.drop.over{border-color:var(--ink);background:#dfe8da}
+.bar{height:6px;background:#c9d6c4;border-radius:3px;overflow:hidden;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--ink)}
+ul{list-style:none;margin:12px 0;padding:0;max-height:200px;overflow:auto}
+li label{display:flex;gap:10px;padding:8px;border-radius:6px;cursor:pointer}
+li label:hover{background:#dfe8da}
+li small{display:block;opacity:.65}
+#msg{color:#a3200f;min-height:1.5em;margin:0}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+dialog .btn{color:var(--ink);border-color:var(--ink)}
+dialog #go{background:var(--ink);color:var(--chalk)}
+dialog #go:disabled{opacity:.4;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){#arc{transition:none}}
+</style>
+</head>
+<body>
+<div class="demo">Demo sürümü: işleme simüle edilir. Gerçek 4K klip için sunucu sürümü gerekir.</div>
+<div id="toast" role="status"></div>
+<div class="line"></div>
+<main><div class="stage">
+  <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="46"/><circle id="arc" cx="50" cy="50" r="46" stroke-dasharray="289" stroke-dashoffset="289"/></svg>
+  <div class="center" aria-live="polite">
+    <div id="pct">3:00</div>
+    <div id="stage">Maç yükle, 3 dakikalık klibi biz çıkaralım.</div>
+    <div id="time"></div><div id="sub"></div>
+    <button class="link" id="cancel" hidden>İptal et</button>
+  </div>
+</div></main>
+<div class="dock">
+  <button class="btn" id="dl">İndir</button>
+  <button class="btn" id="up">Maçı Yükle</button>
+</div>
+
+<dialog id="dlg">
+  <h2>Maçı yükle</h2>
+  <p style="margin:0">4K (3840×2160) maç videosu · mp4, mkv, mov, ts</p>
+  <label class="drop" id="drop">Dosyayı sürükle veya seç<input id="file" type="file" accept=".mp4,.mkv,.mov,.ts,video/*" hidden></label>
+  <div class="bar" id="bar"><i></i></div>
+  <ul id="list"></ul>
+  <p id="msg" role="alert"></p>
+  <div class="row"><button class="btn" id="close">Kapat</button><button class="btn" id="go" disabled>Oto Comp başlat</button></div>
+</dialog>
+
+<script>
+const $=s=>document.querySelector(s), ACTIVE=['QUEUED','PROCESSING'];
+const DEMO_SECONDS=30, LIMIT=1200;
+let matchId=null, job=null, tick=null; const matches=[];
+const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const esc=t=>t.replace(/[<>&"]/g,'');
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+
+function loadMatches(sel){
+  if(sel)matchId=sel;
+  $('#list').innerHTML=matches.length?'':'<li>Henüz maç yok. Yukarıdan yükle.</li>';
+  matches.forEach(m=>{const li=document.createElement('li');
+    li.innerHTML=`<label><input type="radio" name="m" value="${m.id}" ${m.id===matchId?'checked':''}><span>${esc(m.name)}<small>3840×2160 · ${Math.round(m.size/1048576)} MB</small></span></label>`;
+    li.querySelector('input').onchange=e=>{matchId=e.target.value;$('#go').disabled=false};
+    $('#list').appendChild(li)});
+  $('#go').disabled=!matchId;
+}
+function upload(f){
+  if(!/\.(mp4|mkv|mov|ts)$/i.test(f.name)){$('#msg').textContent='Desteklenen formatlar: mp4, mkv, mov, ts.';return}
+  $('#msg').textContent='';const bar=$('#bar');bar.style.display='block';let p=0;
+  const iv=setInterval(()=>{p+=8;bar.firstChild.style.width=Math.min(p,100)+'%';
+    if(p>=100){clearInterval(iv);bar.style.display='none';
+      const m={id:'m'+Date.now(),name:f.name,size:f.size};matches.unshift(m);loadMatches(m.id)}},120);
+}
+function startJob(){
+  job={state:'QUEUED',stage:'Sırada',progress:0,elapsed:0,remaining:LIMIT,queue_position:1,error:'',t0:Date.now()};
+  render(job);clearInterval(tick);
+  tick=setInterval(()=>{
+    if(job.state==='CANCELLED')return clearInterval(tick);
+    const s=(Date.now()-job.t0)/1000;
+    if(s<2){return}
+    const p=Math.min(100,s/DEMO_SECONDS*100);
+    job.state=p>=100?'READY':'PROCESSING';
+    job.progress=p;job.elapsed=Math.round(s);job.remaining=Math.max(0,LIMIT-job.elapsed);
+    job.stage=p<30?'Ses analiz ediliyor':p<35?'Goller ve kurtarışlar aranıyor':p<95?'4K klip hazırlanıyor':'Birleştiriliyor';
+    render(job);if(p>=100)clearInterval(tick)},500);
+}
+function render(j){
+  const run=ACTIVE.includes(j.state),p=j.state==='READY'?100:j.progress;
+  $('#arc').style.strokeDashoffset=289*(1-p/100);
+  $('#dl').classList.toggle('on',j.state==='READY');
+  $('#cancel').hidden=!run;$('#up').disabled=run;
+  let pct=Math.round(p)+'%',st=j.stage,tm='',sub='';
+  if(j.state==='QUEUED'){st='Sırada';sub='Sıra: '+j.queue_position}
+  if(j.state==='PROCESSING')tm=`Geçen ${mmss(j.elapsed)} · en fazla ${mmss(LIMIT)}`;
+  if(j.state==='READY'){pct='Hazır';st='Klip hazır. Sol alttan indir.'}
+  if(j.state==='CANCELLED'){pct='—';st='İptal edildi.';sub='Maçı Yükle ile yeniden dene.'}
+  $('#pct').textContent=pct;$('#stage').textContent=st;$('#time').textContent=tm;$('#sub').textContent=sub;
+}
+$('#up').onclick=()=>{$('#dlg').showModal();loadMatches()};
+$('#close').onclick=()=>$('#dlg').close();
+$('#file').onchange=e=>e.target.files[0]&&upload(e.target.files[0]);
+const dr=$('#drop');
+dr.ondragover=e=>{e.preventDefault();dr.classList.add('over')};
+dr.ondragleave=()=>dr.classList.remove('over');
+dr.ondrop=e=>{e.preventDefault();dr.classList.remove('over');e.dataTransfer.files[0]&&upload(e.dataTransfer.files[0])};
+$('#go').onclick=()=>{$('#dlg').close();startJob()};
+$('#cancel').onclick=()=>{job.state='CANCELLED';render(job)};
+$('#dl').onclick=()=>toast('Demo sürümünde gerçek klip üretilmez. İndirme, sunucu sürümünde çalışır.');
+</script>
+</body>
+</html>
